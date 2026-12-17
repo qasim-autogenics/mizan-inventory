@@ -60,6 +60,7 @@ const urdu = {
   "Do we have embroidered white caps?": "کیا کڑھائی والی سفید ٹوپیاں موجود ہیں؟", "Mizan only reads your inventory. It cannot change stock.": "میزان صرف اسٹاک پڑھتا ہے، اسے تبدیل نہیں کر سکتا۔",
   "Record incoming stock": "آنے والا اسٹاک درج کریں", "Add items that have arrived at the shop": "دکان پر آنے والی اشیاء شامل کریں",
   "Quantity received": "موصولہ تعداد", "Cost per item": "فی شے لاگت", "Supplier or note": "سپلائر یا نوٹ", "Optional": "اختیاری",
+  "Create a new product…": "نئی مصنوعات بنائیں…", "Product name": "مصنوعات کا نام", "Selling price": "فروخت کی قیمت", "Variation or details": "قسم یا تفصیل",
   "Stock after this entry": "اندراج کے بعد اسٹاک", "pieces": "اشیاء", "Cancel": "منسوخ کریں", "Save stock entry": "اسٹاک محفوظ کریں",
   "Add another item": "مزید شے شامل کریں", "Total": "کل", "Payment": "ادائیگی", "Save for later": "بعد کے لیے محفوظ کریں",
   "Save sale": "فروخت محفوظ کریں", "Create a category": "نئی قسم بنائیں", "It will be available everywhere in the app": "یہ پوری ایپ میں دستیاب ہوگی",
@@ -78,6 +79,9 @@ const placeholderUrdu = {
   "Ask about your shop…": "اپنی دکان کے بارے میں پوچھیں…",
   "Search or scan a product…": "مصنوعات تلاش یا اسکین کریں…",
   "For example: Islamic gifts": "مثلاً: اسلامی تحائف",
+  "For example: Black prayer cap": "مثلاً: سیاہ نماز کی ٹوپی",
+  "Optional code": "اختیاری کوڈ",
+  "For example: Size 58 · Cotton": "مثلاً: سائز 58 · سوتی",
   "Optional note about what belongs here": "اس قسم کے بارے میں اختیاری نوٹ"
 };
 const originalTexts = new WeakMap();
@@ -245,16 +249,23 @@ function productType(name = "") {
 function populateStockProducts() {
   const select = $("#stockProduct");
   const saved = select.value;
-  select.innerHTML = products.map((product) => `<option value="${product.id || ""}">${product.name} — ${product.detail}</option>`).join("");
-  if (products.some((product) => product.id === saved)) select.value = saved;
+  select.innerHTML = `${products.map((product) => `<option value="${product.id || ""}">${escapeHTML(product.name)} — ${escapeHTML(product.detail)}</option>`).join("")}<option value="__new__">＋ ${t("Create a new product…")}</option>`;
+  if (saved === "__new__" || products.some((product) => product.id === saved)) select.value = saved;
+  const categorySelect = $("#newProductCategory");
+  const savedCategory = categorySelect.value;
+  categorySelect.innerHTML = categories.filter((category) => category.active).map((category) => `<option value="${category.id}">${escapeHTML(category.name)}</option>`).join("");
+  if (categories.some((category) => category.id === savedCategory)) categorySelect.value = savedCategory;
   updateStockAfter();
 }
 
 function updateStockAfter() {
+  const creatingProduct = $("#stockProduct").value === "__new__";
+  $("#newProductFields").hidden = !creatingProduct;
   const product = products.find((item) => item.id === $("#stockProduct").value);
   const quantity = Math.max(0, Number($("#stockQuantity").value) || 0);
-  $("#stockAfter").textContent = product ? `${product.qty + quantity} pieces` : "—";
+  $("#stockAfter").textContent = creatingProduct ? `${quantity} pieces` : product ? `${product.qty + quantity} pieces` : "—";
   if (product && document.activeElement !== $("#stockCost")) $("#stockCost").value = product.buyingPrice || 0;
+  if (creatingProduct) $("#newProductName").focus();
 }
 
 function renderSaleSuggestions(query = "") {
@@ -561,35 +572,63 @@ $("#stockQuantity").addEventListener("input", updateStockAfter);
 $("#stockForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!state.user || !state.databaseReady) { closePanels(); openPanel("#authModal"); return; }
-  const product = products.find((item) => item.id === $("#stockProduct").value);
+  const selectedProductId = $("#stockProduct").value;
+  const creatingProduct = selectedProductId === "__new__";
+  const product = products.find((item) => item.id === selectedProductId);
   const quantity = Math.max(1, Number($("#stockQuantity").value) || 1);
   const buyingPrice = Math.max(0, Number($("#stockCost").value) || 0);
   const note = $("#stockNote").value.trim();
-  if (!product) { showToast("Choose a product", "Select the item that arrived before saving."); return; }
+  if (!creatingProduct && !product) { showToast("Choose a product", "Select the item that arrived before saving."); return; }
+
+  const newProductName = $("#newProductName").value.trim();
+  const newProductCategoryId = $("#newProductCategory").value;
+  if (creatingProduct && !newProductName) { showToast("Product name needed", "Enter a name for the new product."); $("#newProductName").focus(); return; }
+  if (creatingProduct && !newProductCategoryId) { showToast("Category needed", "Choose where this product belongs."); return; }
+
   const submit = $("#stockForm button[type='submit']");
   submit.disabled = true;
   submit.textContent = "Saving…";
-  const newQuantity = product.qty + quantity;
-  const { error: updateError } = await supabase.from("product_variants").update({ current_quantity: newQuantity, buying_price: buyingPrice, updated_at: new Date().toISOString() }).eq("id", product.id);
-  if (updateError) {
-    submit.disabled = false; submit.textContent = "Save stock entry";
-    showToast("Stock was not saved", updateError.message);
-    return;
+  let createdProductId = null;
+  try {
+    if (creatingProduct) {
+      const detail = $("#newProductDetail").value.trim() || "Standard";
+      const sku = $("#newProductSku").value.trim() || null;
+      const sellingPrice = Math.max(0, Number($("#newProductPrice").value) || 0);
+      const { data: createdProduct, error: productError } = await supabase.from("products").insert({ owner_id: state.user.id, category_id: newProductCategoryId, name: newProductName, description: detail }).select("id").single();
+      if (productError) throw productError;
+      createdProductId = createdProduct.id;
+      const { data: createdVariant, error: variantError } = await supabase.from("product_variants").insert({ owner_id: state.user.id, product_id: createdProductId, sku, attributes: { detail, type: productType(newProductName) }, buying_price: buyingPrice, selling_price: sellingPrice, current_quantity: quantity, low_stock_threshold: 3 }).select("id").single();
+      if (variantError) throw variantError;
+      const { error: movementError } = await supabase.from("stock_movements").insert({ owner_id: state.user.id, variant_id: createdVariant.id, quantity_delta: quantity, movement_type: "stock_in", note: note || "Opening stock" });
+      if (movementError) throw movementError;
+      createdProductId = null;
+      await loadShopData({ allowSeed: false });
+      event.target.reset();
+      populateStockProducts();
+      closePanels();
+      showToast("Product and stock saved", `${newProductName} was created with ${quantity} ${quantity === 1 ? "piece" : "pieces"} in stock.`);
+      return;
+    }
+
+    const newQuantity = product.qty + quantity;
+    const { error: updateError } = await supabase.from("product_variants").update({ current_quantity: newQuantity, buying_price: buyingPrice, updated_at: new Date().toISOString() }).eq("id", product.id);
+    if (updateError) throw updateError;
+    const { error: movementError } = await supabase.from("stock_movements").insert({ owner_id: state.user.id, variant_id: product.id, quantity_delta: quantity, movement_type: "stock_in", note: note || null });
+    if (movementError) {
+      await supabase.from("product_variants").update({ current_quantity: product.qty }).eq("id", product.id);
+      throw movementError;
+    }
+    await loadShopData({ allowSeed: false });
+    $("#stockNote").value = "";
+    closePanels();
+    showToast("Stock entry saved", `${quantity} ${quantity === 1 ? "piece was" : "pieces were"} added to ${product.name}. New stock: ${newQuantity}.`);
+  } catch (error) {
+    if (createdProductId) await supabase.from("products").delete().eq("id", createdProductId);
+    showToast("Stock was not saved", error.message || "Please try again.");
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Save stock entry";
   }
-  const { error: movementError } = await supabase.from("stock_movements").insert({ owner_id: state.user.id, variant_id: product.id, quantity_delta: quantity, movement_type: "stock_in", note: note || null });
-  if (movementError) {
-    await supabase.from("product_variants").update({ current_quantity: product.qty }).eq("id", product.id);
-    submit.disabled = false; submit.textContent = "Save stock entry";
-    showToast("Stock was not saved", movementError.message);
-    return;
-  }
-  product.qty = newQuantity;
-  renderInventory();
-  renderCategories();
-  $("#stockNote").value = "";
-  submit.disabled = false; submit.textContent = "Save stock entry";
-  closePanels();
-  showToast("Stock entry saved", `${quantity} ${quantity === 1 ? "piece was" : "pieces were"} added to ${product.name}. New stock: ${newQuantity}.`);
 });
 $("#authForm").addEventListener("submit", (event) => { event.preventDefault(); authenticate("signin"); });
 $("#signUpButton").addEventListener("click", () => authenticate("signup"));

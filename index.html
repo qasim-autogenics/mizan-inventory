@@ -240,6 +240,11 @@
       <header><div><span class="modal-symbol">＋</span><div><h2 id="stockTitle">Record incoming stock</h2><p>Add items that have arrived at the shop</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
       <form id="stockForm">
         <label>Product<select id="stockProduct"></select></label>
+        <div class="new-product-fields" id="newProductFields" hidden>
+          <div class="form-row"><label>Product name<input id="newProductName" placeholder="For example: Black prayer cap" /></label><label>Category<select id="newProductCategory"></select></label></div>
+          <div class="form-row"><label>SKU <input id="newProductSku" placeholder="Optional code" /></label><label>Selling price<input id="newProductPrice" type="number" min="0" value="0" /></label></div>
+          <label>Variation or details <input id="newProductDetail" placeholder="For example: Size 58 · Cotton" /></label>
+        </div>
         <div class="form-row"><label>Quantity received<input id="stockQuantity" type="number" value="10" min="1" /></label><label>Cost per item<input id="stockCost" type="number" value="850" min="0" /></label></div>
         <label>Supplier or note <input id="stockNote" placeholder="Optional" /></label>
         <div class="form-total"><span>Stock after this entry</span><strong id="stockAfter">—</strong></div>
