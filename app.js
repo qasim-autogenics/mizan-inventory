@@ -277,18 +277,18 @@ function renderSaleCart() {
   } else {
     cart.innerHTML = saleCart.map((item) => {
       const product = products.find((candidate) => candidate.id === item.variantId);
-      return `<div>
+      return `<div class="cart-row" data-cart-row="${product.id}">
         <span class="product-thumb ${product.type}">${productSymbol(product)}</span>
-        <span><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(product.detail)} · ${product.qty} available</small></span>
-        <label aria-label="Quantity for ${escapeHTML(product.name)}"><button type="button" data-sale-qty="minus" data-variant-id="${product.id}" aria-label="Reduce quantity">−</button><input value="${item.quantity}" readonly aria-label="Quantity" /><button type="button" data-sale-qty="plus" data-variant-id="${product.id}" aria-label="Increase quantity" ${item.quantity >= product.qty ? "disabled" : ""}>＋</button></label>
-        <strong>${formatRupees(product.price * item.quantity)}</strong>
+        <span class="cart-product"><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(product.detail)} · ${product.qty} available</small></span>
+        <label class="sale-price-field"><small>Unit price</small><span><b>Rs</b><input type="number" min="0" step="1" value="${item.unitPrice}" data-sale-price="${product.id}" aria-label="Selling price for ${escapeHTML(product.name)}" /></span></label>
+        <div class="quantity-control"><small>Quantity</small><span class="quantity-stepper"><button type="button" data-sale-qty="minus" data-variant-id="${product.id}" aria-label="Reduce quantity">−</button><input value="${item.quantity}" readonly aria-label="Quantity" /><button type="button" data-sale-qty="plus" data-variant-id="${product.id}" aria-label="Increase quantity" ${item.quantity >= product.qty ? "disabled" : ""}>＋</button></span></div>
+        <strong class="cart-line-total" data-line-total>${formatRupees(item.unitPrice * item.quantity)}</strong>
         <button type="button" class="remove-cart-item" data-remove-sale-item="${product.id}" aria-label="Remove ${escapeHTML(product.name)}">×</button>
       </div>`;
     }).join("");
   }
   const total = saleCart.reduce((sum, item) => {
-    const product = products.find((candidate) => candidate.id === item.variantId);
-    return sum + (product ? product.price * item.quantity : 0);
+    return sum + item.unitPrice * item.quantity;
   }, 0);
   $("#saleTotal").textContent = formatRupees(total);
   $("#completeSaleButton").disabled = !saleCart.length;
@@ -303,7 +303,7 @@ function addProductToSale(variantId) {
     if (existing.quantity >= product.qty) { showToast("Stock limit reached", `Only ${product.qty} ${product.qty === 1 ? "piece is" : "pieces are"} available.`); return; }
     existing.quantity += 1;
   } else {
-    saleCart.push({ variantId: product.id, quantity: 1 });
+    saleCart.push({ variantId: product.id, quantity: 1, unitPrice: product.price });
   }
   $("#saleSearch").value = "";
   $("#saleSuggestions").hidden = true;
@@ -603,6 +603,17 @@ $("#saleSearch").addEventListener("keydown", (event) => {
   if (firstMatch) addProductToSale(firstMatch.dataset.saleProduct);
 });
 $(".add-another").addEventListener("click", () => { $("#saleSearch").focus(); renderSaleSuggestions($("#saleSearch").value); });
+$("#saleModal").addEventListener("input", (event) => {
+  const priceInput = event.target.closest("[data-sale-price]");
+  if (!priceInput) return;
+  const cartItem = saleCart.find((item) => item.variantId === priceInput.dataset.salePrice);
+  if (!cartItem) return;
+  cartItem.unitPrice = Math.max(0, Number(priceInput.value) || 0);
+  const row = priceInput.closest("[data-cart-row]");
+  $("[data-line-total]", row).textContent = formatRupees(cartItem.unitPrice * cartItem.quantity);
+  const total = saleCart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  $("#saleTotal").textContent = formatRupees(total);
+});
 $("#saleModal").addEventListener("click", (event) => {
   const suggestion = event.target.closest("[data-sale-product]");
   if (suggestion) { addProductToSale(suggestion.dataset.saleProduct); return; }
@@ -643,7 +654,9 @@ $("#saleForm").addEventListener("submit", async (event) => {
       const available = liveQuantity.get(cartItem.variantId);
       if (!product || available === undefined) throw new Error("One of the selected products is no longer available.");
       if (cartItem.quantity > available) throw new Error(`${product.name} only has ${available} in stock now.`);
-      return { product, quantity: cartItem.quantity, available, lineTotal: product.price * cartItem.quantity };
+      const unitPrice = Number(cartItem.unitPrice);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error(`Enter a valid selling price for ${product.name}.`);
+      return { product, quantity: cartItem.quantity, available, unitPrice, lineTotal: unitPrice * cartItem.quantity };
     });
     const total = saleItems.reduce((sum, item) => sum + item.lineTotal, 0);
     const paymentMethod = $("input[name='payment']:checked").value;
@@ -651,7 +664,7 @@ $("#saleForm").addEventListener("submit", async (event) => {
     if (saleError) throw saleError;
     saleId = savedSale.id;
 
-    const { error: itemsError } = await supabase.from("sale_items").insert(saleItems.map((item) => ({ owner_id: state.user.id, sale_id: saleId, variant_id: item.product.id, quantity: item.quantity, unit_price: item.product.price, line_total: item.lineTotal })));
+    const { error: itemsError } = await supabase.from("sale_items").insert(saleItems.map((item) => ({ owner_id: state.user.id, sale_id: saleId, variant_id: item.product.id, quantity: item.quantity, unit_price: item.unitPrice, line_total: item.lineTotal })));
     if (itemsError) throw itemsError;
 
     for (const item of saleItems) {
