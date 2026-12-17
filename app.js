@@ -18,6 +18,7 @@ const categories = [
 ];
 
 const state = { view: "dashboard", filter: "all", query: "", language: "en" };
+let installPrompt = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -282,7 +283,7 @@ $("#notificationButton").addEventListener("click", () => showAction({
 $("#settingsButton").addEventListener("click", () => showAction({
   symbol: "◐", title: "Shop settings", subtitle: "Mizan Inventory · local preview",
   content: `<div class="detail-pair"><span>Language</span><strong>${state.language === "ur" ? "اردو" : "English"}</strong></div><div class="detail-pair"><span>Receipt printer</span><strong>Not connected</strong></div><div class="detail-pair"><span>Database</span><strong>Demo data</strong></div><p class="action-note">Connect Supabase before using this app with live shop stock.</p>`,
-  footer: `<button class="button secondary" data-modal-action="theme">Change colours</button><button class="button primary" data-modal-action="language">Switch language</button>`
+  footer: `<button class="button secondary" data-modal-action="theme">Change colours</button><button class="button secondary" data-modal-action="language">Switch language</button><button class="button primary" data-modal-action="install">Install app</button>`
 }));
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closePanels();
@@ -311,6 +312,19 @@ document.addEventListener("click", (event) => {
   if (action.dataset.modalAction === "low-stock") { closePanels(); switchView("inventory", { filter: "low" }); }
   if (action.dataset.modalAction === "theme") { closePanels(); openPanel("#themeModal"); }
   if (action.dataset.modalAction === "language") { closePanels(); setLanguage(state.language === "en" ? "ur" : "en"); showToast("Language changed", state.language === "ur" ? "اردو فعال ہے۔" : "English is active."); }
+  if (action.dataset.modalAction === "install") {
+    closePanels();
+    if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+      showToast("Already installed", "Mizan is already running as an app.");
+    } else if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.finally(() => { installPrompt = null; });
+    } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      showToast("Install on iPhone", "Tap Share, then choose Add to Home Screen.");
+    } else {
+      showToast("Install Mizan", "Open your browser menu and choose Install app or Add to Home screen.");
+    }
+  }
   if (action.dataset.modalAction === "category-filter") { closePanels(); state.query = action.dataset.categoryName; $("#inventorySearch").value = state.query; switchView("inventory"); }
   if (action.dataset.modalAction === "print") { closePanels(); showToast("Receipt ready", `Receipt #${action.dataset.receiptNumber} was sent to the print dialog.`); window.print(); }
 });
@@ -364,3 +378,15 @@ renderCategories();
 let savedLanguage = "en";
 try { savedLanguage = localStorage.getItem("mizan-language") || "en"; } catch {}
 setLanguage(savedLanguage);
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  showToast("Mizan installed", "The app is now available from your home screen.");
+});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}

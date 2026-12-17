@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="44" fill="#29304f"/>
+  <path d="M96 26 150 58v76l-54 32-54-32V58Z" fill="none" stroke="#c59b4d" stroke-width="5"/>
+  <path d="M96 45 132 66v53l-36 22-36-22V66Z" fill="#f7f4ee"/>
+  <text x="96" y="119" text-anchor="middle" font-family="serif" font-size="72" font-weight="700" fill="#29304f">م</text>
+</svg>
