@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#29304f" />
+    <meta name="description" content="Mizan — a calm inventory and sales workspace for an Islamic shop." />
+    <title>Mizan — Shop inventory</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <a class="brand" href="#" aria-label="Mizan home">
+          <span class="brand-mark" aria-hidden="true"><span>م</span></span>
+          <span><strong>Mizan</strong><small>shopkeeping</small></span>
+        </a>
+
+        <nav class="nav-list">
+          <button class="nav-item is-active" data-view="dashboard">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"/></svg>
+            Overview
+          </button>
+          <button class="nav-item" data-view="inventory">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 15l8 4 8-4"/></svg>
+            Inventory
+            <span class="nav-count">128</span>
+          </button>
+          <button class="nav-item" data-view="categories">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h6v6H4V5Zm10 0h6v6h-6V5ZM4 15h6v4H4v-4Zm10 0h6v4h-6v-4Z"/></svg>
+            Categories
+            <span class="nav-count" id="categoryNavCount">7</span>
+          </button>
+          <button class="nav-item" data-view="sales">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6"/></svg>
+            Sales
+          </button>
+          <button class="nav-item" data-action="stock">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V6m-5 5 5-5 5 5M5 20h14"/></svg>
+            Stock in
+          </button>
+        </nav>
+
+        <div class="sidebar-rule"></div>
+        <button class="assistant-link" data-action="assistant">
+          <span class="spark" aria-hidden="true">✦</span>
+          <span><strong>Ask Mizan</strong><small>Find anything in your shop</small></span>
+        </button>
+
+        <div class="sidebar-footer">
+          <div class="avatar">AK</div>
+          <span><strong>Ahmad Kareem</strong><small>Shop owner</small></span>
+          <button class="icon-button inverse" id="settingsButton" aria-label="Open settings">•••</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-brand" id="mobileHomeButton" aria-label="Go to overview"><span>م</span></button>
+          <div class="today"><span id="todayDate">Monday, 16 December</span><small>Assalamu alaikum, Ahmad</small></div>
+          <div class="top-actions">
+            <button class="search-trigger" data-view="inventory" aria-label="Search inventory">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <span>Search stock</span><kbd>⌘ K</kbd>
+            </button>
+            <button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Urdu">اردو</button>
+            <button class="icon-button theme-trigger" data-action="theme" aria-label="Choose app colors">
+              <span aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <button class="icon-button notification" id="notificationButton" aria-label="Notifications">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+              <i></i>
+            </button>
+          </div>
+        </header>
+
+        <section class="view is-visible" id="dashboardView">
+          <div class="page-heading">
+            <div><h1>Your shop, at a glance</h1><p>Everything that moved today, and what needs attention.</p></div>
+            <div class="heading-actions">
+              <button class="button secondary" data-action="stock"><span>＋</span> Record stock</button>
+              <button class="button primary" data-action="sale"><span class="receipt-icon">▤</span> New sale</button>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="stock-arch" aria-label="Current inventory summary">
+              <div class="arch-pattern" aria-hidden="true"></div>
+              <div class="arch-top"><span>In your shop</span><button id="inventoryOptionsButton" aria-label="Open inventory">•••</button></div>
+              <div class="stock-total"><strong>842</strong><span>pieces in stock</span></div>
+              <div class="stock-foot">
+                <div><span class="dot good"></span><strong>116</strong><small>Available products</small></div>
+                <div><span class="dot warn"></span><strong>12</strong><small>Need attention</small></div>
+              </div>
+            </section>
+
+            <section class="day-ledger">
+              <div class="section-title"><div><h2>Today’s movement</h2><p>Live from your stock ledger</p></div><button class="text-button" data-view="sales">View history</button></div>
+              <div class="movement-row">
+                <div class="movement-sign out">−</div>
+                <div><strong>27 items sold</strong><small>Across 9 receipts</small></div>
+                <span class="money">Rs 18,450</span>
+              </div>
+              <div class="movement-row">
+                <div class="movement-sign in">＋</div>
+                <div><strong>40 items received</strong><small>Prayer mats and caps</small></div>
+                <span class="muted-time">11:20 am</span>
+              </div>
+              <div class="movement-row">
+                <div class="movement-sign adjust">↺</div>
+                <div><strong>1 stock correction</strong><small>Tasbeeh counter, black</small></div>
+                <span class="muted-time">9:45 am</span>
+              </div>
+              <div class="ledger-note"><span>✓</span><p><strong>All sales are balanced</strong><br />No missing stock movements today.</p></div>
+            </section>
+          </div>
+
+          <div class="detail-grid">
+            <section class="attention-section">
+              <div class="section-title"><div><h2>Needs attention</h2><p>Restock these soon</p></div><button class="text-button" data-view="inventory" data-filter="low">See all 12</button></div>
+              <div class="product-table" role="table" aria-label="Low stock products">
+                <div class="table-head" role="row"><span>Product</span><span>Category</span><span>Left</span><span>Status</span></div>
+                <button class="product-row" role="row" data-product="White embroidered cap">
+                  <span class="product-cell"><i class="product-thumb cap">⌒</i><span><strong>White embroidered cap</strong><small>Premium · Size 58</small></span></span>
+                  <span>Caps</span><span class="quantity">3</span><span class="status low">Low stock</span>
+                </button>
+                <button class="product-row" role="row" data-product="Musk Al Tahara">
+                  <span class="product-cell"><i class="product-thumb attar">◒</i><span><strong>Musk Al Tahara</strong><small>Attar · 12 ml</small></span></span>
+                  <span>Fragrance</span><span class="quantity">2</span><span class="status low">Low stock</span>
+                </button>
+                <button class="product-row" role="row" data-product="Digital tasbeeh counter">
+                  <span class="product-cell"><i class="product-thumb tasbeeh">◉</i><span><strong>Digital tasbeeh counter</strong><small>Black</small></span></span>
+                  <span>Tasbeeh</span><span class="quantity">0</span><span class="status out">Sold out</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="category-section">
+              <div class="section-title"><div><h2>Stock by category</h2><p>128 product lines</p></div></div>
+              <div class="category-bars">
+                <button data-category="Qurans & books"><span class="category-name"><i class="cat-icon">▥</i>Qurans & books</span><span class="bar-track"><i style="--width: 88%"></i></span><strong>326</strong></button>
+                <button data-category="Prayer mats"><span class="category-name"><i class="cat-icon">◇</i>Prayer mats</span><span class="bar-track"><i style="--width: 62%"></i></span><strong>184</strong></button>
+                <button data-category="Attar & perfume"><span class="category-name"><i class="cat-icon">♢</i>Attar & perfume</span><span class="bar-track"><i style="--width: 42%"></i></span><strong>112</strong></button>
+                <button data-category="Umrah essentials"><span class="category-name"><i class="cat-icon">▱</i>Umrah essentials</span><span class="bar-track"><i style="--width: 31%"></i></span><strong>86</strong></button>
+                <button data-category="Caps & tasbeeh"><span class="category-name"><i class="cat-icon">◌</i>Caps & tasbeeh</span><span class="bar-track"><i style="--width: 48%"></i></span><strong>134</strong></button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="inventoryView">
+          <div class="page-heading inventory-heading">
+            <div><h1>Inventory</h1><p>Search, check availability, and update your stock.</p></div>
+            <div class="heading-actions"><button class="button secondary" data-view="categories">Manage categories</button><button class="button primary" data-action="stock">＋ Add stock</button></div>
+          </div>
+          <div class="inventory-tools">
+            <label class="inventory-search">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="inventorySearch" type="search" placeholder="Search by name, category or variation…" autocomplete="off" />
+              <span id="resultCount">6 products</span>
+            </label>
+            <div class="filter-chips" role="group" aria-label="Filter inventory">
+              <button class="is-active" data-stock-filter="all">All stock</button>
+              <button data-stock-filter="low">Low stock <span>2</span></button>
+              <button data-stock-filter="out">Sold out <span>1</span></button>
+            </div>
+          </div>
+          <div class="inventory-list" id="inventoryList"></div>
+        </section>
+
+        <section class="view" id="categoriesView">
+          <div class="page-heading">
+            <div><h1>Categories</h1><p>Shape the way products are organised without changing the rest of your shop.</p></div>
+            <button class="button primary" data-action="category">＋ New category</button>
+          </div>
+          <div class="category-explainer">
+            <div class="category-explainer-mark"><span>7</span><small>active</small></div>
+            <div><h2>A place for everything you sell</h2><p>New categories appear automatically in inventory filters, stock entry, reports, and Ask Mizan. Existing sales stay unchanged.</p></div>
+            <button class="text-button" data-action="category">Add another</button>
+          </div>
+          <div class="category-manager">
+            <div class="category-manager-head"><span>Category</span><span>Products</span><span>Pieces</span><span>Availability</span><span></span></div>
+            <div id="categoryList"></div>
+          </div>
+          <div class="category-footnote"><span>↕</span><p><strong>Order controls the menus.</strong> Move a category up or down to change where it appears throughout the app.</p></div>
+        </section>
+
+        <section class="view" id="salesView">
+          <div class="page-heading">
+            <div><h1>Sales history</h1><p>Receipts and stock movements from your counter.</p></div>
+            <button class="button primary" data-action="sale">▤ New sale</button>
+          </div>
+          <div class="sales-summary">
+            <div><small>Today</small><strong>Rs 18,450</strong><span>9 receipts</span></div>
+            <div><small>This week</small><strong>Rs 86,720</strong><span>41 receipts</span></div>
+            <div><small>Items sold</small><strong>136</strong><span>This week</span></div>
+          </div>
+          <div class="receipts">
+            <div class="section-title"><div><h2>Recent receipts</h2><p>Select one to view or print it again</p></div></div>
+            <button data-receipt="1048" data-items="3 items" data-payment="Cash" data-total="Rs 2,850"><span class="receipt-number">#1048</span><span><strong>3 items</strong><small>Today, 2:34 pm</small></span><span>Cash</span><strong>Rs 2,850</strong><i>›</i></button>
+            <button data-receipt="1047" data-items="1 item" data-payment="Cash" data-total="Rs 1,200"><span class="receipt-number">#1047</span><span><strong>1 item</strong><small>Today, 1:12 pm</small></span><span>Cash</span><strong>Rs 1,200</strong><i>›</i></button>
+            <button data-receipt="1046" data-items="5 items" data-payment="Bank transfer" data-total="Rs 4,670"><span class="receipt-number">#1046</span><span><strong>5 items</strong><small>Today, 12:48 pm</small></span><span>Bank transfer</span><strong>Rs 4,670</strong><i>›</i></button>
+          </div>
+        </section>
+      </main>
+
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <button class="is-active" data-view="dashboard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"/></svg><span>Overview</span></button>
+        <button data-view="inventory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 15l8 4 8-4"/></svg><span>Inventory</span></button>
+        <button class="mobile-sale" data-action="sale"><span>＋</span></button>
+        <button data-view="sales"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6"/></svg><span>Sales</span></button>
+        <button data-action="assistant"><span class="mobile-spark">✦</span><span>Ask</span></button>
+      </nav>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+
+    <aside class="assistant-drawer" id="assistantDrawer" aria-labelledby="assistantTitle" aria-hidden="true">
+      <header><div><span class="spark">✦</span><div><h2 id="assistantTitle">Ask Mizan</h2><p>Your inventory assistant</p></div></div><button class="close-button" data-close aria-label="Close assistant">×</button></header>
+      <div class="assistant-body" id="assistantMessages">
+        <div class="assistant-intro"><div class="assistant-orbit">✦</div><h3>What would you like to find?</h3><p>I can check stock, find products, and summarize recent sales.</p></div>
+        <div class="prompt-list">
+          <button data-prompt="How many prayer mats do we have?">How many prayer mats do we have?</button>
+          <button data-prompt="What is low in stock?">What is low in stock?</button>
+          <button data-prompt="Do we have embroidered white caps?">Do we have embroidered white caps?</button>
+        </div>
+      </div>
+      <form class="assistant-input" id="assistantForm"><label><input id="assistantQuery" placeholder="Ask about your shop…" autocomplete="off" /><button type="submit" aria-label="Send question">↑</button></label><small>Mizan only reads your inventory. It cannot change stock.</small></form>
+    </aside>
+
+    <section class="modal" id="stockModal" role="dialog" aria-modal="true" aria-labelledby="stockTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol">＋</span><div><h2 id="stockTitle">Record incoming stock</h2><p>Add items that have arrived at the shop</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <form id="stockForm">
+        <label>Product<select id="stockProduct"><option>Premium prayer mat — Navy</option><option>White embroidered cap — Size 58</option><option>Musk Al Tahara — 12 ml</option><option>Digital tasbeeh counter — Black</option></select></label>
+        <div class="form-row"><label>Quantity received<input type="number" value="10" min="1" /></label><label>Cost per item<input type="number" value="850" min="0" /></label></div>
+        <label>Supplier or note <input placeholder="Optional" /></label>
+        <div class="form-total"><span>Stock after this entry</span><strong>28 pieces</strong></div>
+        <footer><button type="button" class="button secondary" data-close>Cancel</button><button type="submit" class="button primary">Save stock entry</button></footer>
+      </form>
+    </section>
+
+    <section class="modal sale-modal" id="saleModal" role="dialog" aria-modal="true" aria-labelledby="saleTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol">▤</span><div><h2 id="saleTitle">New sale</h2><p>Receipt #1049</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <form id="saleForm">
+        <label class="sale-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input placeholder="Search or scan a product…" /></label>
+        <div class="cart-items">
+          <div><span class="product-thumb mat">◇</span><span><strong>Premium prayer mat</strong><small>Navy · Rs 1,800</small></span><label><button type="button" data-qty="minus">−</button><input value="1" readonly /><button type="button" data-qty="plus">＋</button></label><strong>Rs 1,800</strong></div>
+          <div><span class="product-thumb cap">⌒</span><span><strong>White embroidered cap</strong><small>Size 58 · Rs 650</small></span><label><button type="button" data-qty="minus">−</button><input value="1" readonly /><button type="button" data-qty="plus">＋</button></label><strong>Rs 650</strong></div>
+        </div>
+        <button type="button" class="add-another">＋ Add another item</button>
+        <div class="sale-total"><span>Total</span><strong>Rs 2,450</strong></div>
+        <div class="payment-choice"><span>Payment</span><label><input type="radio" name="payment" checked /> Cash</label><label><input type="radio" name="payment" /> Bank transfer</label></div>
+        <footer><button type="button" class="button secondary" data-close>Save for later</button><button type="submit" class="button primary">Complete & print</button></footer>
+      </form>
+    </section>
+
+    <section class="modal" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol">▦</span><div><h2 id="categoryTitle">Create a category</h2><p>It will be available everywhere in the app</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <form id="categoryForm">
+        <label>Category name<input id="categoryName" required placeholder="For example: Islamic gifts" /></label>
+        <div class="form-row"><label>Symbol<select id="categorySymbol"><option value="◇">◇ Geometric</option><option value="▥">▥ Books</option><option value="◌">◌ Beads</option><option value="♢">♢ Fragrance</option><option value="▱">▱ Essentials</option></select></label><label>Display position<select><option>At the end</option><option>At the beginning</option></select></label></div>
+        <label>Description <input id="categoryDescription" placeholder="Optional note about what belongs here" /></label>
+        <div class="category-form-note"><span>✦</span><p>Ask Mizan and all inventory reports will recognise this category automatically.</p></div>
+        <footer><button type="button" class="button secondary" data-close>Cancel</button><button type="submit" class="button primary">Create category</button></footer>
+      </form>
+    </section>
+
+    <section class="modal theme-modal" id="themeModal" role="dialog" aria-modal="true" aria-labelledby="themeTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol">◐</span><div><h2 id="themeTitle">Choose the app colours</h2><p>Four quiet, contemporary directions</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <div class="theme-options">
+        <button class="theme-option is-selected" data-theme-choice="lapis">
+          <span class="theme-preview lapis"><i></i><i></i><i></i><i></i></span>
+          <span><strong>Lapis & brass</strong><small>Bookbinding-inspired · current</small></span><b>✓</b>
+        </button>
+        <button class="theme-option" data-theme-choice="aubergine">
+          <span class="theme-preview aubergine"><i></i><i></i><i></i><i></i></span>
+          <span><strong>Aubergine & copper</strong><small>Warm, refined and distinctive</small></span><b>✓</b>
+        </button>
+        <button class="theme-option" data-theme-choice="slate">
+          <span class="theme-preview slate"><i></i><i></i><i></i><i></i></span>
+          <span><strong>Slate & saffron</strong><small>Practical, airy and modern</small></span><b>✓</b>
+        </button>
+        <button class="theme-option" data-theme-choice="indigo">
+          <span class="theme-preview indigo"><i></i><i></i><i></i><i></i></span>
+          <span><strong>Indigo & rose</strong><small>Soft contrast with a richer accent</small></span><b>✓</b>
+        </button>
+      </div>
+      <footer class="theme-footer"><p>The selected colours apply to every screen.</p><button class="button primary" data-close>Use this palette</button></footer>
+    </section>
+
+    <section class="modal action-modal" id="actionModal" role="dialog" aria-modal="true" aria-labelledby="actionTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol" id="actionSymbol">◇</span><div><h2 id="actionTitle">Details</h2><p id="actionSubtitle">Choose what to do next</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <div class="action-content" id="actionContent"></div>
+      <footer id="actionFooter"></footer>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><span>✓</span><div><strong id="toastTitle">Saved</strong><small id="toastMessage">Your changes are recorded.</small></div></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
