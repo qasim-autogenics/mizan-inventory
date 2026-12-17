@@ -201,15 +201,13 @@
             <button class="button primary" data-action="sale">▤ New sale</button>
           </div>
           <div class="sales-summary">
-            <div><small>Today</small><strong>Rs 18,450</strong><span>9 receipts</span></div>
-            <div><small>This week</small><strong>Rs 86,720</strong><span>41 receipts</span></div>
-            <div><small>Items sold</small><strong>136</strong><span>This week</span></div>
+            <div><small>Today</small><strong id="todaySalesTotal">Rs 0</strong><span id="todayReceiptCount">0 receipts</span></div>
+            <div><small>This week</small><strong id="weekSalesTotal">Rs 0</strong><span id="weekReceiptCount">0 receipts</span></div>
+            <div><small>Items sold</small><strong id="weekItemsSold">0</strong><span>This week</span></div>
           </div>
           <div class="receipts">
             <div class="section-title"><div><h2>Recent receipts</h2><p>Select one to view or print it again</p></div></div>
-            <button data-receipt="1048" data-items="3 items" data-payment="Cash" data-total="Rs 2,850"><span class="receipt-number">#1048</span><span><strong>3 items</strong><small>Today, 2:34 pm</small></span><span>Cash</span><strong>Rs 2,850</strong><i>›</i></button>
-            <button data-receipt="1047" data-items="1 item" data-payment="Cash" data-total="Rs 1,200"><span class="receipt-number">#1047</span><span><strong>1 item</strong><small>Today, 1:12 pm</small></span><span>Cash</span><strong>Rs 1,200</strong><i>›</i></button>
-            <button data-receipt="1046" data-items="5 items" data-payment="Bank transfer" data-total="Rs 4,670"><span class="receipt-number">#1046</span><span><strong>5 items</strong><small>Today, 12:48 pm</small></span><span>Bank transfer</span><strong>Rs 4,670</strong><i>›</i></button>
+            <div id="receiptList" class="receipt-list-empty">Complete a sale to create your first receipt.</div>
           </div>
         </section>
       </main>
@@ -250,17 +248,17 @@
     </section>
 
     <section class="modal sale-modal" id="saleModal" role="dialog" aria-modal="true" aria-labelledby="saleTitle" aria-hidden="true">
-      <header><div><span class="modal-symbol">▤</span><div><h2 id="saleTitle">New sale</h2><p>Receipt #1049</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
+      <header><div><span class="modal-symbol">▤</span><div><h2 id="saleTitle">New sale</h2><p id="saleReceiptLabel">A receipt number will be created when saved</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
       <form id="saleForm">
-        <label class="sale-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input placeholder="Search or scan a product…" /></label>
-        <div class="cart-items">
-          <div><span class="product-thumb mat">◇</span><span><strong>Premium prayer mat</strong><small>Navy · Rs 1,800</small></span><label><button type="button" data-qty="minus">−</button><input value="1" readonly /><button type="button" data-qty="plus">＋</button></label><strong>Rs 1,800</strong></div>
-          <div><span class="product-thumb cap">⌒</span><span><strong>White embroidered cap</strong><small>Size 58 · Rs 650</small></span><label><button type="button" data-qty="minus">−</button><input value="1" readonly /><button type="button" data-qty="plus">＋</button></label><strong>Rs 650</strong></div>
+        <div class="sale-search-wrap">
+          <label class="sale-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="saleSearch" autocomplete="off" placeholder="Search or scan a product…" /></label>
+          <div id="saleSuggestions" class="sale-suggestions" hidden></div>
         </div>
+        <div class="cart-items" id="saleCart"></div>
         <button type="button" class="add-another">＋ Add another item</button>
-        <div class="sale-total"><span>Total</span><strong>Rs 2,450</strong></div>
-        <div class="payment-choice"><span>Payment</span><label><input type="radio" name="payment" checked /> Cash</label><label><input type="radio" name="payment" /> Bank transfer</label></div>
-        <footer><button type="button" class="button secondary" data-close>Save for later</button><button type="submit" class="button primary">Complete & print</button></footer>
+        <div class="sale-total"><span>Total</span><strong id="saleTotal">Rs 0</strong></div>
+        <div class="payment-choice"><span>Payment</span><label><input type="radio" name="payment" value="cash" checked /> Cash</label><label><input type="radio" name="payment" value="bank_transfer" /> Bank transfer</label></div>
+        <footer><button type="button" class="button secondary" data-close>Cancel</button><button id="completeSaleButton" type="submit" class="button primary" disabled>Complete & print</button></footer>
       </form>
     </section>
 

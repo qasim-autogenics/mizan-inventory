@@ -20,6 +20,9 @@ let categories = [
   { name: "Rumal & scarves", description: "Plain, light and embroidered styles", symbol: "⌁", products: 7, pieces: 48, active: true },
 ];
 
+let sales = [];
+let saleCart = [];
+
 const state = { view: "dashboard", filter: "all", query: "", language: "en", user: null, databaseReady: false };
 let installPrompt = null;
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -117,6 +120,14 @@ function setLanguage(language) {
 
 function formatRupees(value) {
   return `Rs ${value.toLocaleString("en-PK")}`;
+}
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]);
+}
+
+function productSymbol(product) {
+  return { mat: "◇", cap: "⌒", attar: "◒", tasbeeh: "◉", book: "▥", ihram: "▱" }[product.type] || "◇";
 }
 
 function productStatus(qty) {
@@ -246,6 +257,102 @@ function updateStockAfter() {
   if (product && document.activeElement !== $("#stockCost")) $("#stockCost").value = product.buyingPrice || 0;
 }
 
+function renderSaleSuggestions(query = "") {
+  const suggestionBox = $("#saleSuggestions");
+  const clean = query.trim().toLowerCase();
+  const matches = products.filter((product) => product.qty > 0 && (!clean || `${product.name} ${product.sku} ${product.category}`.toLowerCase().includes(clean))).slice(0, 6);
+  suggestionBox.innerHTML = matches.length ? matches.map((product) => `
+    <button type="button" data-sale-product="${product.id}">
+      <span><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(product.sku)} · ${product.qty} in stock</small></span>
+      <b>${formatRupees(product.price)}</b>
+    </button>`).join("") : `<div class="receipt-list-empty">No available product matches that search.</div>`;
+  suggestionBox.hidden = false;
+}
+
+function renderSaleCart() {
+  saleCart = saleCart.filter((item) => products.some((product) => product.id === item.variantId));
+  const cart = $("#saleCart");
+  if (!saleCart.length) {
+    cart.innerHTML = `<div class="empty-cart">Search for a product above and add it to this sale.</div>`;
+  } else {
+    cart.innerHTML = saleCart.map((item) => {
+      const product = products.find((candidate) => candidate.id === item.variantId);
+      return `<div>
+        <span class="product-thumb ${product.type}">${productSymbol(product)}</span>
+        <span><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(product.detail)} · ${product.qty} available</small></span>
+        <label aria-label="Quantity for ${escapeHTML(product.name)}"><button type="button" data-sale-qty="minus" data-variant-id="${product.id}" aria-label="Reduce quantity">−</button><input value="${item.quantity}" readonly aria-label="Quantity" /><button type="button" data-sale-qty="plus" data-variant-id="${product.id}" aria-label="Increase quantity" ${item.quantity >= product.qty ? "disabled" : ""}>＋</button></label>
+        <strong>${formatRupees(product.price * item.quantity)}</strong>
+        <button type="button" class="remove-cart-item" data-remove-sale-item="${product.id}" aria-label="Remove ${escapeHTML(product.name)}">×</button>
+      </div>`;
+    }).join("");
+  }
+  const total = saleCart.reduce((sum, item) => {
+    const product = products.find((candidate) => candidate.id === item.variantId);
+    return sum + (product ? product.price * item.quantity : 0);
+  }, 0);
+  $("#saleTotal").textContent = formatRupees(total);
+  $("#completeSaleButton").disabled = !saleCart.length;
+}
+
+function addProductToSale(variantId) {
+  const product = products.find((item) => item.id === variantId || item.name === variantId);
+  if (!product) return;
+  if (product.qty < 1) { showToast("Product is sold out", `${product.name} has no stock available.`); return; }
+  const existing = saleCart.find((item) => item.variantId === product.id);
+  if (existing) {
+    if (existing.quantity >= product.qty) { showToast("Stock limit reached", `Only ${product.qty} ${product.qty === 1 ? "piece is" : "pieces are"} available.`); return; }
+    existing.quantity += 1;
+  } else {
+    saleCart.push({ variantId: product.id, quantity: 1 });
+  }
+  $("#saleSearch").value = "";
+  $("#saleSuggestions").hidden = true;
+  renderSaleCart();
+}
+
+function startSale(productName = "") {
+  if (!state.user || !state.databaseReady) { openPanel("#authModal"); return; }
+  saleCart = [];
+  $("#saleSearch").value = "";
+  $("#saleSuggestions").hidden = true;
+  $("#saleReceiptLabel").textContent = "A receipt number will be created when saved";
+  if (productName) addProductToSale(productName);
+  else renderSaleCart();
+  openPanel("#saleModal");
+}
+
+function paymentLabel(method) {
+  return method === "bank_transfer" ? "Bank transfer" : method === "other" ? "Other" : "Cash";
+}
+
+function renderSales() {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfWeek = new Date(startOfToday);
+  startOfWeek.setDate(startOfToday.getDate() - ((startOfToday.getDay() + 6) % 7));
+  const todaySales = sales.filter((sale) => new Date(sale.created_at) >= startOfToday);
+  const weekSales = sales.filter((sale) => new Date(sale.created_at) >= startOfWeek);
+  const totalOf = (rows) => rows.reduce((sum, sale) => sum + Number(sale.total), 0);
+  const itemsOf = (rows) => rows.reduce((sum, sale) => sum + (sale.sale_items || []).reduce((itemSum, item) => itemSum + item.quantity, 0), 0);
+  $("#todaySalesTotal").textContent = formatRupees(totalOf(todaySales));
+  $("#todayReceiptCount").textContent = `${todaySales.length} ${todaySales.length === 1 ? "receipt" : "receipts"}`;
+  $("#weekSalesTotal").textContent = formatRupees(totalOf(weekSales));
+  $("#weekReceiptCount").textContent = `${weekSales.length} ${weekSales.length === 1 ? "receipt" : "receipts"}`;
+  $("#weekItemsSold").textContent = itemsOf(weekSales);
+  $("#receiptList").innerHTML = sales.length ? sales.map((sale) => {
+    const itemCount = itemsOf([sale]);
+    const created = new Intl.DateTimeFormat(state.language === "ur" ? "ur-PK" : "en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(sale.created_at));
+    return `<button data-receipt="${sale.receipt_number}" data-items="${itemCount} ${itemCount === 1 ? "item" : "items"}" data-payment="${paymentLabel(sale.payment_method)}" data-total="${formatRupees(Number(sale.total))}"><span class="receipt-number">#${sale.receipt_number}</span><span><strong>${itemCount} ${itemCount === 1 ? "item" : "items"}</strong><small>${created}</small></span><span>${paymentLabel(sale.payment_method)}</span><strong>${formatRupees(Number(sale.total))}</strong><i>›</i></button>`;
+  }).join("") : `<div class="receipt-list-empty">Complete a sale to create your first receipt.</div>`;
+}
+
+async function loadRecentSales() {
+  const { data, error } = await supabase.from("sales").select("id, receipt_number, payment_method, total, status, created_at, sale_items(quantity)").eq("status", "completed").order("created_at", { ascending: false }).limit(50);
+  if (error) throw error;
+  sales = data || [];
+  renderSales();
+}
+
 async function seedStarterInventory() {
   const ownerId = state.user.id;
   const categoryDetails = {
@@ -294,6 +401,7 @@ async function finishSignIn(user) {
   closePanels();
   try {
     await loadShopData();
+    await loadRecentSales();
     showToast("Inventory connected", "Live stock is now loading from Supabase.");
   } catch (error) {
     showToast("Database setup needed", error.message || "Run the supplied schema in Supabase SQL Editor.");
@@ -337,7 +445,7 @@ function showProduct(name) {
     title: product.name,
     subtitle: `${product.sku} · ${product.category}`,
     content: `<div class="detail-pair"><span>Available</span><strong>${product.qty} pieces</strong></div><div class="detail-pair"><span>Status</span><strong>${status}</strong></div><div class="detail-pair"><span>Selling price</span><strong>${formatRupees(product.price)}</strong></div><p class="action-note">${product.detail}</p>`,
-    footer: `<button class="button secondary" data-modal-action="stock" data-product-name="${product.name}">Record stock</button><button class="button primary" data-modal-action="sale">Add to sale</button>`
+    footer: `<button class="button secondary" data-modal-action="stock" data-product-name="${escapeHTML(product.name)}">Record stock</button><button class="button primary" data-modal-action="sale" data-product-name="${escapeHTML(product.name)}">Add to sale</button>`
   });
 }
 
@@ -369,7 +477,7 @@ function askAssistant(query) {
 
 $$('[data-view]').forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view, { filter: button.dataset.filter, focus: button.classList.contains("search-trigger") })));
 $$('[data-action="stock"]').forEach((button) => button.addEventListener("click", () => state.user ? openPanel("#stockModal") : openPanel("#authModal")));
-$$('[data-action="sale"]').forEach((button) => button.addEventListener("click", () => openPanel("#saleModal")));
+$$('[data-action="sale"]').forEach((button) => button.addEventListener("click", () => startSale()));
 $$('[data-action="assistant"]').forEach((button) => button.addEventListener("click", () => openPanel("#assistantDrawer")));
 $$('[data-action="category"]').forEach((button) => button.addEventListener("click", () => openPanel("#categoryModal")));
 $$('[data-action="theme"]').forEach((button) => button.addEventListener("click", () => openPanel("#themeModal")));
@@ -414,7 +522,7 @@ document.addEventListener("click", async (event) => {
   const action = event.target.closest("[data-modal-action]");
   if (!action) return;
   if (action.dataset.modalAction === "stock") { closePanels(); if (!state.user) { openPanel("#authModal"); return; } const option = [...$("#stockProduct").options].find((item) => item.textContent.startsWith(action.dataset.productName)); if (option) $("#stockProduct").value = option.value; updateStockAfter(); openPanel("#stockModal"); }
-  if (action.dataset.modalAction === "sale") { closePanels(); openPanel("#saleModal"); }
+  if (action.dataset.modalAction === "sale") { closePanels(); startSale(action.dataset.productName || ""); }
   if (action.dataset.modalAction === "low-stock") { closePanels(); switchView("inventory", { filter: "low" }); }
   if (action.dataset.modalAction === "theme") { closePanels(); openPanel("#themeModal"); }
   if (action.dataset.modalAction === "language") { closePanels(); setLanguage(state.language === "en" ? "ur" : "en"); showToast("Language changed", state.language === "ur" ? "اردو فعال ہے۔" : "English is active."); }
@@ -486,8 +594,97 @@ $("#stockForm").addEventListener("submit", async (event) => {
 });
 $("#authForm").addEventListener("submit", (event) => { event.preventDefault(); authenticate("signin"); });
 $("#signUpButton").addEventListener("click", () => authenticate("signup"));
-$("#saleForm").addEventListener("submit", (event) => { event.preventDefault(); closePanels(); showToast("Sale completed", "Receipt #1049 is ready to print."); });
-$(".add-another").addEventListener("click", () => { const input = $(".sale-search input"); input.focus(); showToast("Add another item", "Type a product name or scan its barcode."); });
+$("#saleSearch").addEventListener("focus", (event) => renderSaleSuggestions(event.target.value));
+$("#saleSearch").addEventListener("input", (event) => renderSaleSuggestions(event.target.value));
+$("#saleSearch").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  const firstMatch = $("#saleSuggestions [data-sale-product]");
+  if (firstMatch) addProductToSale(firstMatch.dataset.saleProduct);
+});
+$(".add-another").addEventListener("click", () => { $("#saleSearch").focus(); renderSaleSuggestions($("#saleSearch").value); });
+$("#saleModal").addEventListener("click", (event) => {
+  const suggestion = event.target.closest("[data-sale-product]");
+  if (suggestion) { addProductToSale(suggestion.dataset.saleProduct); return; }
+  const remove = event.target.closest("[data-remove-sale-item]");
+  if (remove) { saleCart = saleCart.filter((item) => item.variantId !== remove.dataset.removeSaleItem); renderSaleCart(); return; }
+  const quantityButton = event.target.closest("[data-sale-qty]");
+  if (!quantityButton) return;
+  const cartItem = saleCart.find((item) => item.variantId === quantityButton.dataset.variantId);
+  const product = products.find((item) => item.id === quantityButton.dataset.variantId);
+  if (!cartItem || !product) return;
+  if (quantityButton.dataset.saleQty === "plus") {
+    if (cartItem.quantity >= product.qty) { showToast("Stock limit reached", `Only ${product.qty} ${product.qty === 1 ? "piece is" : "pieces are"} available.`); return; }
+    cartItem.quantity += 1;
+  } else if (cartItem.quantity > 1) {
+    cartItem.quantity -= 1;
+  } else {
+    saleCart = saleCart.filter((item) => item !== cartItem);
+  }
+  renderSaleCart();
+});
+$("#saleForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!state.user || !state.databaseReady) { closePanels(); openPanel("#authModal"); return; }
+  if (!saleCart.length) { showToast("Sale is empty", "Add at least one product before completing the sale."); return; }
+
+  const submit = $("#completeSaleButton");
+  submit.disabled = true;
+  submit.textContent = "Saving sale…";
+  let saleId = null;
+  const changedVariants = [];
+  try {
+    const variantIds = saleCart.map((item) => item.variantId);
+    const { data: liveVariants, error: liveError } = await supabase.from("product_variants").select("id, current_quantity").in("id", variantIds);
+    if (liveError) throw liveError;
+    const liveQuantity = new Map((liveVariants || []).map((variant) => [variant.id, variant.current_quantity]));
+    const saleItems = saleCart.map((cartItem) => {
+      const product = products.find((item) => item.id === cartItem.variantId);
+      const available = liveQuantity.get(cartItem.variantId);
+      if (!product || available === undefined) throw new Error("One of the selected products is no longer available.");
+      if (cartItem.quantity > available) throw new Error(`${product.name} only has ${available} in stock now.`);
+      return { product, quantity: cartItem.quantity, available, lineTotal: product.price * cartItem.quantity };
+    });
+    const total = saleItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    const paymentMethod = $("input[name='payment']:checked").value;
+    const { data: savedSale, error: saleError } = await supabase.from("sales").insert({ owner_id: state.user.id, payment_method: paymentMethod, subtotal: total, total, status: "completed" }).select("id, receipt_number").single();
+    if (saleError) throw saleError;
+    saleId = savedSale.id;
+
+    const { error: itemsError } = await supabase.from("sale_items").insert(saleItems.map((item) => ({ owner_id: state.user.id, sale_id: saleId, variant_id: item.product.id, quantity: item.quantity, unit_price: item.product.price, line_total: item.lineTotal })));
+    if (itemsError) throw itemsError;
+
+    for (const item of saleItems) {
+      const nextQuantity = item.available - item.quantity;
+      const { data: updated, error: updateError } = await supabase.from("product_variants").update({ current_quantity: nextQuantity, updated_at: new Date().toISOString() }).eq("id", item.product.id).eq("current_quantity", item.available).select("id");
+      if (updateError) throw updateError;
+      if (!updated?.length) throw new Error(`${item.product.name} stock changed while the sale was being saved. Please try again.`);
+      changedVariants.push({ id: item.product.id, quantity: item.available });
+    }
+
+    const { error: movementError } = await supabase.from("stock_movements").insert(saleItems.map((item) => ({ owner_id: state.user.id, variant_id: item.product.id, sale_id: saleId, quantity_delta: -item.quantity, movement_type: "sale", note: `Receipt #${savedSale.receipt_number}` })));
+    if (movementError) throw movementError;
+
+    await loadShopData({ allowSeed: false });
+    await loadRecentSales();
+    saleCart = [];
+    renderSaleCart();
+    $("#saleReceiptLabel").textContent = `Receipt #${savedSale.receipt_number}`;
+    closePanels();
+    showToast("Sale completed", `Receipt #${savedSale.receipt_number} saved. Stock has been updated.`);
+    setTimeout(() => window.print(), 250);
+  } catch (error) {
+    for (const variant of changedVariants.reverse()) await supabase.from("product_variants").update({ current_quantity: variant.quantity }).eq("id", variant.id);
+    if (saleId) {
+      await supabase.from("stock_movements").delete().eq("sale_id", saleId);
+      await supabase.from("sales").delete().eq("id", saleId);
+    }
+    showToast("Sale was not saved", error.message || "Please try again.");
+  } finally {
+    submit.disabled = !saleCart.length;
+    submit.textContent = "Complete & print";
+  }
+});
 $("#categoryForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = $("#categoryName").value.trim();
