@@ -99,3 +99,26 @@ begin
     );
   end loop;
 end $$;
+
+-- RLS decides which owner's rows are visible, while these grants allow the
+-- authenticated API role to reach the tables in the first place.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table
+  public.categories,
+  public.products,
+  public.product_variants,
+  public.sales,
+  public.sale_items,
+  public.stock_movements
+to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- Anonymous visitors must sign in before reading or changing shop data.
+revoke all on table
+  public.categories,
+  public.products,
+  public.product_variants,
+  public.sales,
+  public.sale_items,
+  public.stock_movements
+from anon;

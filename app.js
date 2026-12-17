@@ -1,4 +1,6 @@
-const products = [
+import { supabase } from "./supabase-client.js";
+
+const demoProducts = [
   { name: "Premium prayer mat", detail: "Navy · Turkish style", category: "Prayer mats", sku: "PM-018", price: 1800, qty: 18, type: "mat" },
   { name: "White embroidered cap", detail: "Premium · Size 58", category: "Caps", sku: "CP-042", price: 650, qty: 3, type: "cap" },
   { name: "Musk Al Tahara", detail: "Attar · 12 ml", category: "Fragrance", sku: "AT-012", price: 1200, qty: 2, type: "attar" },
@@ -7,7 +9,8 @@ const products = [
   { name: "Ihram cotton set", detail: "Premium · Adult", category: "Umrah essentials", sku: "UM-022", price: 3200, qty: 14, type: "ihram" },
 ];
 
-const categories = [
+let products = [...demoProducts];
+let categories = [
   { name: "Qurans & books", description: "Qurans, Dars-e-Nizami and Islamic books", symbol: "▥", products: 34, pieces: 326, active: true },
   { name: "Prayer mats", description: "All qualities, sizes and designs", symbol: "◇", products: 18, pieces: 184, active: true },
   { name: "Attar & perfume", description: "Ready-made attar and custom fragrances", symbol: "♢", products: 22, pieces: 112, active: true },
@@ -17,7 +20,7 @@ const categories = [
   { name: "Rumal & scarves", description: "Plain, light and embroidered styles", symbol: "⌁", products: 7, pieces: 48, active: true },
 ];
 
-const state = { view: "dashboard", filter: "all", query: "", language: "en" };
+const state = { view: "dashboard", filter: "all", query: "", language: "en", user: null, databaseReady: false };
 let installPrompt = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -201,9 +204,11 @@ function openPanel(id) {
 function closePanels() {
   $("#overlay").classList.remove("is-open");
   $$(".modal.is-open, .assistant-drawer.is-open").forEach((el) => {
+    if (el.id === "authModal" && !state.user) return;
     el.classList.remove("is-open");
     el.setAttribute("aria-hidden", "true");
   });
+  if (!state.user && $("#authModal").classList.contains("is-open")) $("#overlay").classList.add("is-open");
   document.body.style.overflow = "";
 }
 
@@ -214,6 +219,104 @@ function showToast(title, message) {
   $("#toast").classList.add("is-visible");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("#toast").classList.remove("is-visible"), 3300);
+}
+
+function productType(name = "") {
+  const value = name.toLowerCase();
+  if (value.includes("mat")) return "mat";
+  if (value.includes("cap")) return "cap";
+  if (value.includes("musk") || value.includes("attar")) return "attar";
+  if (value.includes("tasbeeh")) return "tasbeeh";
+  if (value.includes("quran") || value.includes("book")) return "book";
+  return "ihram";
+}
+
+function populateStockProducts() {
+  const select = $("#stockProduct");
+  const saved = select.value;
+  select.innerHTML = products.map((product) => `<option value="${product.id || ""}">${product.name} — ${product.detail}</option>`).join("");
+  if (products.some((product) => product.id === saved)) select.value = saved;
+  updateStockAfter();
+}
+
+function updateStockAfter() {
+  const product = products.find((item) => item.id === $("#stockProduct").value);
+  const quantity = Math.max(0, Number($("#stockQuantity").value) || 0);
+  $("#stockAfter").textContent = product ? `${product.qty + quantity} pieces` : "—";
+  if (product && document.activeElement !== $("#stockCost")) $("#stockCost").value = product.buyingPrice || 0;
+}
+
+async function seedStarterInventory() {
+  const ownerId = state.user.id;
+  const categoryDetails = {
+    "Prayer mats": ["◇", "All qualities, sizes and designs"], Caps: ["⌒", "Light, mesh, stiff and embroidered styles"],
+    Fragrance: ["♢", "Attar and fragrance products"], Tasbeeh: ["◌", "Beaded tasbeeh and digital counters"],
+    "Qurans & books": ["▥", "Qurans and Islamic books"], "Umrah essentials": ["▱", "Ihram and travel supplies"]
+  };
+  const categoryRows = Object.entries(categoryDetails).map(([name, [symbol, description]], index) => ({ owner_id: ownerId, name, symbol, description, display_order: index }));
+  const { data: savedCategories, error: categoryError } = await supabase.from("categories").upsert(categoryRows, { onConflict: "owner_id,name" }).select();
+  if (categoryError) throw categoryError;
+  const categoryIds = Object.fromEntries(savedCategories.map((category) => [category.name, category.id]));
+  for (const item of demoProducts) {
+    const { data: product, error: productError } = await supabase.from("products").insert({ owner_id: ownerId, category_id: categoryIds[item.category], name: item.name, description: item.detail }).select().single();
+    if (productError) throw productError;
+    const { error: variantError } = await supabase.from("product_variants").insert({ owner_id: ownerId, product_id: product.id, sku: item.sku, attributes: { detail: item.detail, type: item.type }, selling_price: item.price, current_quantity: item.qty, low_stock_threshold: 3 });
+    if (variantError) throw variantError;
+  }
+}
+
+async function loadShopData({ allowSeed = true } = {}) {
+  const { data: variantRows, error: variantError } = await supabase.from("product_variants").select("id, sku, attributes, buying_price, selling_price, current_quantity, low_stock_threshold, products!inner(id, name, description, categories(name))").order("created_at");
+  if (variantError) throw variantError;
+  if (!variantRows.length && allowSeed) {
+    const { count } = await supabase.from("products").select("id", { count: "exact", head: true });
+    if (!count) { await seedStarterInventory(); return loadShopData({ allowSeed: false }); }
+  }
+  products = variantRows.map((variant) => {
+    const product = variant.products;
+    const detail = variant.attributes?.detail || product.description || "Standard";
+    return { id: variant.id, productId: product.id, name: product.name, detail, category: product.categories?.name || "Uncategorised", sku: variant.sku || "—", price: Number(variant.selling_price), buyingPrice: Number(variant.buying_price), qty: variant.current_quantity, lowStockThreshold: variant.low_stock_threshold, type: variant.attributes?.type || productType(product.name) };
+  });
+  const { data: categoryRows, error: categoryError } = await supabase.from("categories").select("id, name, description, symbol, is_active, display_order").order("display_order");
+  if (categoryError) throw categoryError;
+  categories = categoryRows.map((category) => {
+    const members = products.filter((product) => product.category === category.name);
+    return { id: category.id, name: category.name, description: category.description, symbol: category.symbol, products: members.length, pieces: members.reduce((sum, product) => sum + product.qty, 0), active: category.is_active };
+  });
+  state.databaseReady = true;
+  renderInventory();
+  renderCategories();
+  populateStockProducts();
+}
+
+async function finishSignIn(user) {
+  state.user = user;
+  closePanels();
+  try {
+    await loadShopData();
+    showToast("Inventory connected", "Live stock is now loading from Supabase.");
+  } catch (error) {
+    showToast("Database setup needed", error.message || "Run the supplied schema in Supabase SQL Editor.");
+  }
+}
+
+async function authenticate(mode) {
+  const email = $("#authEmail").value.trim();
+  const password = $("#authPassword").value;
+  const message = $("#authMessage");
+  message.classList.remove("is-error");
+  message.textContent = mode === "signup" ? "Creating the owner account…" : "Signing in…";
+  const result = mode === "signup" ? await supabase.auth.signUp({ email, password }) : await supabase.auth.signInWithPassword({ email, password });
+  if (result.error) { message.classList.add("is-error"); message.textContent = result.error.message; return; }
+  if (result.data.session) await finishSignIn(result.data.user);
+  else message.textContent = "Account created. Confirm the email from Supabase, then sign in.";
+}
+
+async function initializeSupabase() {
+  if (!supabase) { showToast("Supabase not configured", "Add the two VITE_SUPABASE variables and redeploy."); return; }
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user) await finishSignIn(data.session.user);
+  else openPanel("#authModal");
 }
 
 function showAction({ symbol = "◇", title, subtitle, content, footer = "" }) {
@@ -265,7 +368,7 @@ function askAssistant(query) {
 }
 
 $$('[data-view]').forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view, { filter: button.dataset.filter, focus: button.classList.contains("search-trigger") })));
-$$('[data-action="stock"]').forEach((button) => button.addEventListener("click", () => openPanel("#stockModal")));
+$$('[data-action="stock"]').forEach((button) => button.addEventListener("click", () => state.user ? openPanel("#stockModal") : openPanel("#authModal")));
 $$('[data-action="sale"]').forEach((button) => button.addEventListener("click", () => openPanel("#saleModal")));
 $$('[data-action="assistant"]').forEach((button) => button.addEventListener("click", () => openPanel("#assistantDrawer")));
 $$('[data-action="category"]').forEach((button) => button.addEventListener("click", () => openPanel("#categoryModal")));
@@ -275,22 +378,25 @@ $$('[data-close]').forEach((button) => button.addEventListener("click", closePan
 $("#overlay").addEventListener("click", closePanels);
 $("#mobileHomeButton").addEventListener("click", () => switchView("dashboard"));
 $("#inventoryOptionsButton").addEventListener("click", () => switchView("inventory"));
-$("#notificationButton").addEventListener("click", () => showAction({
-  symbol: "◉", title: "Stock alerts", subtitle: "Two products need attention",
-  content: `<button class="action-list-item" data-open-product="Digital tasbeeh counter"><span><strong>Digital tasbeeh counter</strong><small>Sold out · restock now</small></span><b>0</b></button><button class="action-list-item" data-open-product="Musk Al Tahara"><span><strong>Musk Al Tahara</strong><small>Only 2 pieces left</small></span><b>2</b></button>`,
-  footer: `<button class="button primary" data-modal-action="low-stock">View all low stock</button>`
-}));
+$("#notificationButton").addEventListener("click", () => {
+  const alerts = products.filter((product) => product.qty <= (product.lowStockThreshold ?? 3));
+  showAction({
+    symbol: "◉", title: "Stock alerts", subtitle: alerts.length ? `${alerts.length} ${alerts.length === 1 ? "product needs" : "products need"} attention` : "Stock levels look healthy",
+    content: alerts.length ? alerts.map((product) => `<button class="action-list-item" data-open-product="${product.name}"><span><strong>${product.name}</strong><small>${product.qty === 0 ? "Sold out · restock now" : `Only ${product.qty} pieces left`}</small></span><b>${product.qty}</b></button>`).join("") : `<p class="action-note">There are no low-stock products right now.</p>`,
+    footer: `<button class="button primary" data-modal-action="low-stock">View low stock</button>`
+  });
+});
 $("#settingsButton").addEventListener("click", () => showAction({
-  symbol: "◐", title: "Shop settings", subtitle: "Mizan Inventory · local preview",
-  content: `<div class="detail-pair"><span>Language</span><strong>${state.language === "ur" ? "اردو" : "English"}</strong></div><div class="detail-pair"><span>Receipt printer</span><strong>Not connected</strong></div><div class="detail-pair"><span>Database</span><strong>Demo data</strong></div><p class="action-note">Connect Supabase before using this app with live shop stock.</p>`,
-  footer: `<button class="button secondary" data-modal-action="theme">Change colours</button><button class="button secondary" data-modal-action="language">Switch language</button><button class="button primary" data-modal-action="install">Install app</button>`
+  symbol: "◐", title: "Shop settings", subtitle: state.user?.email || "Mizan Inventory",
+  content: `<div class="detail-pair"><span>Language</span><strong>${state.language === "ur" ? "اردو" : "English"}</strong></div><div class="detail-pair"><span>Receipt printer</span><strong>Not connected</strong></div><div class="detail-pair"><span>Database</span><strong>${state.databaseReady ? "Supabase connected" : "Sign-in required"}</strong></div><p class="action-note">${state.databaseReady ? "Stock changes are saved to your protected shop database." : "Sign in with the shop owner account to use live inventory."}</p>`,
+  footer: `<button class="button secondary" data-modal-action="theme">Change colours</button><button class="button secondary" data-modal-action="language">Switch language</button>${state.user ? '<button class="button secondary" data-modal-action="signout">Sign out</button>' : ''}<button class="button primary" data-modal-action="install">Install app</button>`
 }));
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closePanels();
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); switchView("inventory", { focus: true }); }
 });
 
-document.addEventListener("click", (event) => {
+document.addEventListener("click", async (event) => {
   if (event.target.closest("[data-close]")) { closePanels(); return; }
   const productButton = event.target.closest("[data-product-menu], [data-open-product], .product-row[data-product]");
   if (productButton) { showProduct(productButton.dataset.productMenu || productButton.dataset.openProduct || productButton.dataset.product); return; }
@@ -307,11 +413,12 @@ document.addEventListener("click", (event) => {
   }
   const action = event.target.closest("[data-modal-action]");
   if (!action) return;
-  if (action.dataset.modalAction === "stock") { closePanels(); const option = [...$("#stockProduct").options].find((item) => item.textContent.startsWith(action.dataset.productName)); if (option) $("#stockProduct").value = option.value; openPanel("#stockModal"); }
+  if (action.dataset.modalAction === "stock") { closePanels(); if (!state.user) { openPanel("#authModal"); return; } const option = [...$("#stockProduct").options].find((item) => item.textContent.startsWith(action.dataset.productName)); if (option) $("#stockProduct").value = option.value; updateStockAfter(); openPanel("#stockModal"); }
   if (action.dataset.modalAction === "sale") { closePanels(); openPanel("#saleModal"); }
   if (action.dataset.modalAction === "low-stock") { closePanels(); switchView("inventory", { filter: "low" }); }
   if (action.dataset.modalAction === "theme") { closePanels(); openPanel("#themeModal"); }
   if (action.dataset.modalAction === "language") { closePanels(); setLanguage(state.language === "en" ? "ur" : "en"); showToast("Language changed", state.language === "ur" ? "اردو فعال ہے۔" : "English is active."); }
+  if (action.dataset.modalAction === "signout") { closePanels(); await supabase.auth.signOut(); state.user = null; state.databaseReady = false; openPanel("#authModal"); }
   if (action.dataset.modalAction === "install") {
     closePanels();
     if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
@@ -342,16 +449,56 @@ $$('[data-category]').forEach((button) => button.addEventListener("click", () =>
 }));
 $$('[data-prompt]').forEach((button) => button.addEventListener("click", () => askAssistant(button.dataset.prompt)));
 $("#assistantForm").addEventListener("submit", (event) => { event.preventDefault(); askAssistant($("#assistantQuery").value); });
-$("#stockForm").addEventListener("submit", (event) => { event.preventDefault(); closePanels(); showToast("Stock entry saved", "10 pieces were added to Premium prayer mat."); });
+$("#stockProduct").addEventListener("change", updateStockAfter);
+$("#stockQuantity").addEventListener("input", updateStockAfter);
+$("#stockForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!state.user || !state.databaseReady) { closePanels(); openPanel("#authModal"); return; }
+  const product = products.find((item) => item.id === $("#stockProduct").value);
+  const quantity = Math.max(1, Number($("#stockQuantity").value) || 1);
+  const buyingPrice = Math.max(0, Number($("#stockCost").value) || 0);
+  const note = $("#stockNote").value.trim();
+  if (!product) { showToast("Choose a product", "Select the item that arrived before saving."); return; }
+  const submit = $("#stockForm button[type='submit']");
+  submit.disabled = true;
+  submit.textContent = "Saving…";
+  const newQuantity = product.qty + quantity;
+  const { error: updateError } = await supabase.from("product_variants").update({ current_quantity: newQuantity, buying_price: buyingPrice, updated_at: new Date().toISOString() }).eq("id", product.id);
+  if (updateError) {
+    submit.disabled = false; submit.textContent = "Save stock entry";
+    showToast("Stock was not saved", updateError.message);
+    return;
+  }
+  const { error: movementError } = await supabase.from("stock_movements").insert({ owner_id: state.user.id, variant_id: product.id, quantity_delta: quantity, movement_type: "stock_in", note: note || null });
+  if (movementError) {
+    await supabase.from("product_variants").update({ current_quantity: product.qty }).eq("id", product.id);
+    submit.disabled = false; submit.textContent = "Save stock entry";
+    showToast("Stock was not saved", movementError.message);
+    return;
+  }
+  product.qty = newQuantity;
+  renderInventory();
+  renderCategories();
+  $("#stockNote").value = "";
+  submit.disabled = false; submit.textContent = "Save stock entry";
+  closePanels();
+  showToast("Stock entry saved", `${quantity} ${quantity === 1 ? "piece was" : "pieces were"} added to ${product.name}. New stock: ${newQuantity}.`);
+});
+$("#authForm").addEventListener("submit", (event) => { event.preventDefault(); authenticate("signin"); });
+$("#signUpButton").addEventListener("click", () => authenticate("signup"));
 $("#saleForm").addEventListener("submit", (event) => { event.preventDefault(); closePanels(); showToast("Sale completed", "Receipt #1049 is ready to print."); });
 $(".add-another").addEventListener("click", () => { const input = $(".sale-search input"); input.focus(); showToast("Add another item", "Type a product name or scan its barcode."); });
-$("#categoryForm").addEventListener("submit", (event) => {
+$("#categoryForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = $("#categoryName").value.trim();
   if (!name) return;
-  categories.push({ name, description: $("#categoryDescription").value.trim(), symbol: $("#categorySymbol").value, products: 0, pieces: 0, active: true });
+  if (!state.user || !state.databaseReady) { closePanels(); openPanel("#authModal"); return; }
+  const description = $("#categoryDescription").value.trim();
+  const symbol = $("#categorySymbol").value;
+  const { error } = await supabase.from("categories").insert({ owner_id: state.user.id, name, description: description || null, symbol, display_order: categories.length });
+  if (error) { showToast("Category was not created", error.message); return; }
   event.target.reset();
-  renderCategories();
+  await loadShopData({ allowSeed: false });
   closePanels();
   switchView("categories");
   showToast("Category created", `${name} is now available throughout the app.`);
@@ -390,3 +537,4 @@ window.addEventListener("appinstalled", () => {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
+initializeSupabase();

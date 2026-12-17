@@ -241,10 +241,10 @@
     <section class="modal" id="stockModal" role="dialog" aria-modal="true" aria-labelledby="stockTitle" aria-hidden="true">
       <header><div><span class="modal-symbol">＋</span><div><h2 id="stockTitle">Record incoming stock</h2><p>Add items that have arrived at the shop</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
       <form id="stockForm">
-        <label>Product<select id="stockProduct"><option>Premium prayer mat — Navy</option><option>White embroidered cap — Size 58</option><option>Musk Al Tahara — 12 ml</option><option>Digital tasbeeh counter — Black</option></select></label>
-        <div class="form-row"><label>Quantity received<input type="number" value="10" min="1" /></label><label>Cost per item<input type="number" value="850" min="0" /></label></div>
-        <label>Supplier or note <input placeholder="Optional" /></label>
-        <div class="form-total"><span>Stock after this entry</span><strong>28 pieces</strong></div>
+        <label>Product<select id="stockProduct"></select></label>
+        <div class="form-row"><label>Quantity received<input id="stockQuantity" type="number" value="10" min="1" /></label><label>Cost per item<input id="stockCost" type="number" value="850" min="0" /></label></div>
+        <label>Supplier or note <input id="stockNote" placeholder="Optional" /></label>
+        <div class="form-total"><span>Stock after this entry</span><strong id="stockAfter">—</strong></div>
         <footer><button type="button" class="button secondary" data-close>Cancel</button><button type="submit" class="button primary">Save stock entry</button></footer>
       </form>
     </section>
@@ -302,6 +302,16 @@
       <header><div><span class="modal-symbol" id="actionSymbol">◇</span><div><h2 id="actionTitle">Details</h2><p id="actionSubtitle">Choose what to do next</p></div></div><button class="close-button" data-close aria-label="Close">×</button></header>
       <div class="action-content" id="actionContent"></div>
       <footer id="actionFooter"></footer>
+    </section>
+
+    <section class="modal auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-hidden="true">
+      <header><div><span class="modal-symbol">م</span><div><h2 id="authTitle">Sign in to Mizan</h2><p>Use the shop owner account</p></div></div></header>
+      <form id="authForm">
+        <label>Email address<input id="authEmail" type="email" autocomplete="email" required placeholder="owner@example.com" /></label>
+        <label class="auth-password">Password<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required /></label>
+        <p class="auth-message" id="authMessage">Your inventory is protected by your Supabase account.</p>
+        <footer><button type="button" class="button secondary" id="signUpButton">Create owner account</button><button type="submit" class="button primary">Sign in</button></footer>
+      </form>
     </section>
 
     <div class="toast" id="toast" role="status" aria-live="polite"><span>✓</span><div><strong id="toastTitle">Saved</strong><small id="toastMessage">Your changes are recorded.</small></div></div>
