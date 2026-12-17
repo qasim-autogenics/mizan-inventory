@@ -53,7 +53,7 @@ const urdu = {
   "Order controls the menus.": "ترتیب مینو کو کنٹرول کرتی ہے۔", "Move a category up or down to change where it appears throughout the app.": "قسم کو اوپر یا نیچے کر کے ایپ میں اس کی جگہ بدلیں۔",
   "Sales history": "فروخت کی تاریخ", "Receipts and stock movements from your counter.": "رسیدیں اور کاؤنٹر کی اسٹاک سرگرمی۔",
   "Today": "آج", "This week": "اس ہفتے", "Items sold": "فروخت شدہ اشیاء", "receipts": "رسیدیں", "Recent receipts": "حالیہ رسیدیں",
-  "Select one to view or print it again": "دیکھنے یا دوبارہ پرنٹ کرنے کے لیے منتخب کریں", "Cash": "نقد", "Bank transfer": "بینک ٹرانسفر",
+  "Select one to view its details": "تفصیلات دیکھنے کے لیے منتخب کریں", "Cash": "نقد", "Bank transfer": "بینک ٹرانسفر",
   "Your inventory assistant": "آپ کا اسٹاک اسسٹنٹ", "What would you like to find?": "آپ کیا تلاش کرنا چاہتے ہیں؟",
   "I can check stock, find products, and summarize recent sales.": "میں اسٹاک، مصنوعات اور حالیہ فروخت دیکھ سکتا ہوں۔",
   "How many prayer mats do we have?": "کتنی جائے نماز موجود ہیں؟", "What is low in stock?": "کون سا سامان کم ہے؟",
@@ -62,7 +62,7 @@ const urdu = {
   "Quantity received": "موصولہ تعداد", "Cost per item": "فی شے لاگت", "Supplier or note": "سپلائر یا نوٹ", "Optional": "اختیاری",
   "Stock after this entry": "اندراج کے بعد اسٹاک", "pieces": "اشیاء", "Cancel": "منسوخ کریں", "Save stock entry": "اسٹاک محفوظ کریں",
   "Add another item": "مزید شے شامل کریں", "Total": "کل", "Payment": "ادائیگی", "Save for later": "بعد کے لیے محفوظ کریں",
-  "Complete & print": "مکمل کریں اور پرنٹ کریں", "Create a category": "نئی قسم بنائیں", "It will be available everywhere in the app": "یہ پوری ایپ میں دستیاب ہوگی",
+  "Save sale": "فروخت محفوظ کریں", "Create a category": "نئی قسم بنائیں", "It will be available everywhere in the app": "یہ پوری ایپ میں دستیاب ہوگی",
   "Category name": "قسم کا نام", "Symbol": "علامت", "Display position": "دکھانے کی جگہ", "At the end": "آخر میں", "At the beginning": "شروع میں",
   "Description": "تفصیل", "Ask Mizan and all inventory reports will recognise this category automatically.": "میزان اور تمام رپورٹس اس قسم کو خود پہچان لیں گی۔",
   "Create category": "قسم بنائیں", "Choose the app colours": "ایپ کے رنگ منتخب کریں", "Four quiet, contemporary directions": "چار سادہ اور جدید انتخاب",
@@ -496,7 +496,7 @@ $("#notificationButton").addEventListener("click", () => {
 });
 $("#settingsButton").addEventListener("click", () => showAction({
   symbol: "◐", title: "Shop settings", subtitle: state.user?.email || "Mizan Inventory",
-  content: `<div class="detail-pair"><span>Language</span><strong>${state.language === "ur" ? "اردو" : "English"}</strong></div><div class="detail-pair"><span>Receipt printer</span><strong>Not connected</strong></div><div class="detail-pair"><span>Database</span><strong>${state.databaseReady ? "Supabase connected" : "Sign-in required"}</strong></div><p class="action-note">${state.databaseReady ? "Stock changes are saved to your protected shop database." : "Sign in with the shop owner account to use live inventory."}</p>`,
+  content: `<div class="detail-pair"><span>Language</span><strong>${state.language === "ur" ? "اردو" : "English"}</strong></div><div class="detail-pair"><span>Receipt printing</span><strong>Coming later</strong></div><div class="detail-pair"><span>Database</span><strong>${state.databaseReady ? "Supabase connected" : "Sign-in required"}</strong></div><p class="action-note">${state.databaseReady ? "Stock changes are saved to your protected shop database." : "Sign in with the shop owner account to use live inventory."}</p>`,
   footer: `<button class="button secondary" data-modal-action="theme">Change colours</button><button class="button secondary" data-modal-action="language">Switch language</button>${state.user ? '<button class="button secondary" data-modal-action="signout">Sign out</button>' : ''}<button class="button primary" data-modal-action="install">Install app</button>`
 }));
 document.addEventListener("keydown", (event) => {
@@ -516,7 +516,7 @@ document.addEventListener("click", async (event) => {
   }
   const receipt = event.target.closest("[data-receipt]");
   if (receipt) {
-    showAction({ symbol: "▤", title: `Receipt #${receipt.dataset.receipt}`, subtitle: "Today · completed sale", content: `<div class="detail-pair"><span>Items</span><strong>${receipt.dataset.items}</strong></div><div class="detail-pair"><span>Payment</span><strong>${receipt.dataset.payment}</strong></div><div class="receipt-total"><span>Total paid</span><strong>${receipt.dataset.total}</strong></div>`, footer: `<button class="button secondary" data-close>Close</button><button class="button primary" data-modal-action="print" data-receipt-number="${receipt.dataset.receipt}">Print receipt</button>` });
+    showAction({ symbol: "▤", title: `Receipt #${receipt.dataset.receipt}`, subtitle: "Completed sale", content: `<div class="detail-pair"><span>Items</span><strong>${receipt.dataset.items}</strong></div><div class="detail-pair"><span>Payment</span><strong>${receipt.dataset.payment}</strong></div><div class="receipt-total"><span>Total paid</span><strong>${receipt.dataset.total}</strong></div>`, footer: `<button class="button primary" data-close>Close</button>` });
     return;
   }
   const action = event.target.closest("[data-modal-action]");
@@ -541,7 +541,6 @@ document.addEventListener("click", async (event) => {
     }
   }
   if (action.dataset.modalAction === "category-filter") { closePanels(); state.query = action.dataset.categoryName; $("#inventorySearch").value = state.query; switchView("inventory"); }
-  if (action.dataset.modalAction === "print") { closePanels(); showToast("Receipt ready", `Receipt #${action.dataset.receiptNumber} was sent to the print dialog.`); window.print(); }
 });
 
 $("#inventorySearch").addEventListener("input", (event) => { state.query = event.target.value; renderInventory(); });
@@ -685,7 +684,6 @@ $("#saleForm").addEventListener("submit", async (event) => {
     $("#saleReceiptLabel").textContent = `Receipt #${savedSale.receipt_number}`;
     closePanels();
     showToast("Sale completed", `Receipt #${savedSale.receipt_number} saved. Stock has been updated.`);
-    setTimeout(() => window.print(), 250);
   } catch (error) {
     for (const variant of changedVariants.reverse()) await supabase.from("product_variants").update({ current_quantity: variant.quantity }).eq("id", variant.id);
     if (saleId) {
@@ -695,7 +693,7 @@ $("#saleForm").addEventListener("submit", async (event) => {
     showToast("Sale was not saved", error.message || "Please try again.");
   } finally {
     submit.disabled = !saleCart.length;
-    submit.textContent = "Complete & print";
+    submit.textContent = "Save sale";
   }
 });
 $("#categoryForm").addEventListener("submit", async (event) => {
